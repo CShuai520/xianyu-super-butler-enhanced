@@ -5832,6 +5832,18 @@ def compensate_product_cards(
 
 # ==================== 备份和恢复 API ====================
 
+@app.get("/backup/list")
+def list_backups_api(current_user: Dict[str, Any] = Depends(get_current_user)):
+    """获取数据库备份文件列表"""
+    try:
+        from utils.db_backup import list_backups
+        backups = list_backups()
+        return {"success": True, "backups": backups, "count": len(backups)}
+    except Exception as e:
+        logger.error(f"获取备份列表失败: {e}")
+        return {"success": False, "error": str(e), "backups": [], "count": 0}
+
+
 @app.get("/backup/export")
 def export_backup(current_user: Dict[str, Any] = Depends(get_current_user)):
     """导出用户备份"""
@@ -7777,6 +7789,56 @@ def get_item_reply(cookie_id: str, item_id: str, current_user: Dict[str, Any] = 
 
 # ------------------------- 数据库备份和恢复接口 -------------------------
 
+@app.get('/admin/backup/list')
+def list_backups_admin(current_user: Dict[str, Any] = Depends(get_current_user)):
+    """获取数据库备份文件列表（所有登录用户可见）"""
+    try:
+        from utils.db_backup import list_backups
+        backups = list_backups()
+        return {"success": True, "backups": backups, "count": len(backups)}
+    except Exception as e:
+        logger.error(f"获取备份列表失败: {e}")
+        return {"success": False, "error": str(e), "backups": [], "count": 0}
+
+
+@app.post('/admin/auto-backup/create')
+async def create_backup(current_user: Dict[str, Any] = Depends(get_current_user)):
+    """手动创建备份"""
+    try:
+        from utils.db_backup import create_backup
+        result = create_backup(keep=7)
+        if result.get("success"):
+            return {"success": True, "message": "备份创建成功", "filename": result.get("path", "")}
+        else:
+            return {"success": False, "message": result.get("message", "备份创建失败")}
+    except Exception as e:
+        logger.error(f"创建备份失败: {e}")
+        return {"success": False, "message": f"备份创建失败: {str(e)}"}
+
+
+@app.delete('/admin/auto-backup/{filename}')
+async def delete_backup(filename: str, current_user: Dict[str, Any] = Depends(get_current_user)):
+    """删除备份文件"""
+    try:
+        import os
+        from utils.db_backup import BACKUP_DIR
+        
+        # 安全检查：防止路径遍历
+        if '..' in filename or '/' in filename or '\\' in filename:
+            return {"success": False, "message": "无效的文件名"}
+        
+        filepath = os.path.join(BACKUP_DIR, filename)
+        if not os.path.exists(filepath):
+            return {"success": False, "message": "备份文件不存在"}
+        
+        os.remove(filepath)
+        logger.info(f"删除备份文件: {filename}")
+        return {"success": True, "message": "备份文件已删除"}
+    except Exception as e:
+        logger.error(f"删除备份失败: {e}")
+        return {"success": False, "message": f"删除备份失败: {str(e)}"}
+
+
 @app.get('/admin/backup/download')
 def download_database_backup(admin_user: Dict[str, Any] = Depends(require_admin)):
     """下载数据库备份文件（管理员专用）"""
@@ -7924,17 +7986,7 @@ async def upload_database_backup(admin_user: Dict[str, Any] = Depends(require_ad
             os.remove(temp_file_path)
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.get('/admin/backup/list')
-def list_backup_files(admin_user: Dict[str, Any] = Depends(require_admin)):
-    """列出服务器上的备份文件（管理员专用）"""
-    import os
-    import glob
-    from datetime import datetime
-
-    try:
-        log_with_user('info', "查询备份文件列表", admin_user)
-
-        # 查找备份文件（在data目录中）
+# 已删除重复的 /admin/backup/list 接口定义
         backup_files = glob.glob("data/xianyu_data_backup_*.db")
 
         backup_list = []

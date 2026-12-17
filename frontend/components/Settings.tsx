@@ -120,7 +120,7 @@ const Settings: React.FC = () => {
     setLoadingBackups(true);
     try {
       const res = await fetch('/admin/backup/list', {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('auth_token')}` }
       });
       if (res.ok) {
         const data = await res.json();
@@ -765,14 +765,15 @@ const Settings: React.FC = () => {
                   try {
                     const res = await fetch('/admin/auto-backup/create', {
                       method: 'POST',
-                      headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                      headers: { 'Authorization': `Bearer ${localStorage.getItem('auth_token')}` }
                     });
-                    if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && data.success) {
                       notify('手动备份创建成功', 'success');
                       // 刷新备份列表
                       loadBackupList();
                     } else {
-                      notify('备份创建失败', 'error');
+                      notify(data.message || '备份创建失败', 'error');
                     }
                   } catch (e) {
                     notify('备份创建失败: ' + e.message, 'error');
@@ -803,7 +804,7 @@ const Settings: React.FC = () => {
                           onClick={async () => {
                             try {
                               const res = await fetch(`/admin/backup/download?filename=${encodeURIComponent(backup.filename)}`, {
-                                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                                headers: { 'Authorization': `Bearer ${localStorage.getItem('auth_token')}` }
                               });
                               if (res.ok) {
                                 const blob = await res.blob();
@@ -831,13 +832,14 @@ const Settings: React.FC = () => {
                             try {
                               const res = await fetch(`/admin/auto-backup/${encodeURIComponent(backup.filename)}`, {
                                 method: 'DELETE',
-                                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                                headers: { 'Authorization': `Bearer ${localStorage.getItem('auth_token')}` }
                               });
-                              if (res.ok) {
+                              const data = await res.json().catch(() => ({}));
+                              if (res.ok && data.success) {
                                 notify('删除成功', 'success');
                                 loadBackupList();
                               } else {
-                                notify('删除失败', 'error');
+                                notify(data.message || '删除失败', 'error');
                               }
                             } catch (e) {
                               notify('删除失败: ' + e.message, 'error');
